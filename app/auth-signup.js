@@ -1035,12 +1035,29 @@
       return null;
     }
 
+    function openLogin() {
+      state.step = "login";
+      showStep("login");
+      prefillRemembered();
+      if (loginPasswordEl) loginPasswordEl.value = "";
+      if (panelStatusEl) {
+        panelStatusEl.textContent = "";
+        delete panelStatusEl.dataset.tone;
+      }
+      if (loginUsernameEl && !String(loginUsernameEl.value || "").trim()) {
+        loginUsernameEl.focus();
+      } else {
+        loginPasswordEl?.focus();
+      }
+    }
+
     window.TarotAuthSignup = {
       ...(window.TarotAuthSignup || {}),
       syncServerFields,
       probeServerHealth,
       prefillRemembered,
-      tryRememberedLogin
+      tryRememberedLogin,
+      openLogin
     };
 
     console.debug("[auth-signup] ready", {

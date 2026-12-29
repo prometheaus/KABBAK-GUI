@@ -296,7 +296,9 @@
       ? (wantsSettings ? "profile" : nextSection)
       : "home";
     pendingProfileTab = wantsSettings ? "settings" : null;
-    const normalized = config.isSectionAccessible?.(requestedSection) === false
+    const normalized = config.isSectionAccessible?.(requestedSection, {
+      originalSection: nextSection
+    }) === false
       ? "home"
       : requestedSection;
     activeSection = normalized;

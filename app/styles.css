@@ -38,6 +38,54 @@
       --tt-scroll-thumb-hover: #6366f1;
       --tt-browser-chrome-bottom: 0px;
     }
+    .connection-gate-card {
+      position: relative;
+    }
+    .connection-gate-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: #a1a1aa;
+      font: inherit;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .connection-gate-close:hover {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fafafa;
+    }
+    .connection-gate-close[hidden] {
+      display: none !important;
+    }
+    body.connection-gate-closeable #demo-users-gate-box {
+      display: none !important;
+    }
+    html[data-personal-features="off"] #open-profile,
+    html[data-personal-features="off"] #open-inbox,
+    html[data-personal-features="off"] #open-journal,
+    html[data-personal-features="off"] #open-community,
+    html[data-personal-features="off"] #open-admin,
+    html[data-personal-features="off"] [data-nav-id="open-profile"],
+    html[data-personal-features="off"] [data-nav-id="open-inbox"],
+    html[data-personal-features="off"] [data-nav-id="open-journal"],
+    html[data-personal-features="off"] [data-nav-id="open-community"],
+    html[data-personal-features="off"] [data-nav-id="open-admin"] {
+      display: none !important;
+    }
+    html[data-personal-features="on"] .terminal-login-btn {
+      display: none !important;
+    }
     @media (max-width: 900px), (hover: none) and (pointer: coarse) {
       :root {
         --tt-browser-chrome-bottom: 96px;

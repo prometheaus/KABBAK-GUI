@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="node_modules/@fontsource/amiri/arabic-700.css">
   <link rel="stylesheet" href="node_modules/@fontsource/noto-naskh-arabic/arabic-400.css">
   <link rel="stylesheet" href="node_modules/@fontsource/noto-rashi-hebrew/400.css">
-  <link rel="stylesheet" href="app/styles.css?v=20261209-format-isolate">
+  <link rel="stylesheet" href="app/styles.css?v=20261229-guest-browse">
   <link rel="stylesheet" href="app/ui-look.css?v=20260912-kind-active">
   <style>
     #app-loading-screen {
@@ -211,6 +211,7 @@
   </div>
   <div id="connection-gate" class="connection-gate" hidden>
     <div class="connection-gate-card" role="dialog" aria-modal="true" aria-labelledby="connection-gate-title">
+      <button id="connection-gate-close" class="connection-gate-close" type="button" aria-label="Close sign in" hidden>&times;</button>
       <div class="connection-gate-eyebrow">Account</div>
       <h1 id="connection-gate-title" class="connection-gate-title">Sign in to KABBAK</h1>
       <p id="connection-gate-copy" class="connection-gate-copy">Sign in with your username or email and password. Tap Server to set the API address.</p>
@@ -3419,7 +3420,7 @@
   <script src="app/ui-page-settings.js?v=20260921-appbar-settings"></script>
   <script src="app/ui-tandem.js?v=20260915-tandem"></script>
   <script src="app/ui-library-marks.js?v=20261209-one-actions"></script>
-  <script src="app/plugins-host.js?v=20261208-skin-restore"></script>
+  <script src="app/plugins-host.js?v=20261229-guest-browse"></script>
   <script src="app/cache-manager.js?v=20261208-cache-v8"></script>
   <script src="app/calendar-events.js?v=20260807-perf-02"></script>
   <script src="app/card-images.js?v=20261208-lean-warm"></script>
@@ -3436,13 +3437,13 @@
   <script src="app/ui-navigation.js?v=20260923-shared"></script>
 
   <script src="app/ui-home-calendar.js?v=20260807-sky-settings-v2"></script>
-  <script src="app/ui-section-state.js?v=20260920-review-fixes"></script>
+  <script src="app/ui-section-state.js?v=20261229-guest-browse"></script>
   <script src="app/ui-planner.js?v=20261127-feed-copy"></script>
   <script src="app/ui-inbox.js?v=20261027-text-editor"></script>
   <script src="app/app-runtime.js?v=20260917-cleanup"></script>
   <script src="app/ui-cache-loader.js?v=20261208-lean-warm"></script>
-  <script src="app.js?v=20261127-session-keep"></script>
-  <script src="app/auth-signup.js?v=20261127-remember-me"></script>
+  <script src="app.js?v=20261229-guest-browse"></script>
+  <script src="app/auth-signup.js?v=20261229-guest-browse"></script>
   <div id="cache-loader-overlay" class="cache-loader-overlay" hidden aria-hidden="true">
     <div class="cache-loader-card" role="status" aria-live="polite">
       <strong>Caching Content</strong>

@@ -156,7 +156,9 @@ const connectionGateBaseUrlEl = document.getElementById("connection-gate-base-ur
 const connectionGateApiKeyEl = document.getElementById("connection-gate-api-key");
 const connectionGateStatusEl = document.getElementById("connection-gate-status");
 const connectionGateConnectEl = document.getElementById("connection-gate-connect");
+const connectionGateCloseEl = document.getElementById("connection-gate-close");
 const appLoadingScreenEl = document.getElementById("app-loading-screen");
+let connectionGateCloseable = false;
 
 function hideLoadingScreen() {
   // Remember this boot so the splash never flashes again on refreshes within
@@ -229,6 +231,7 @@ resetViewportZoom();
 const tarotDropdownEl = openTarotEl?.closest(".topbar-dropdown") || null;
 
 const TAROT_RESTRICTED_SECTIONS = new Set(["tarot", "tarot-frame", "tarot-house"]);
+const PERSONAL_ONLY_SECTIONS = new Set(["inbox", "journal", "community"]);
 
 const nowElements = {
   nowHourEl: document.getElementById("now-hour"),
@@ -254,10 +257,20 @@ function hasTarotFeatureAccess() {
   return window.TarotAppConfig?.hasTarotAccess?.() === true;
 }
 
-function isSectionAccessible(section) {
+function hasPersonalFeatures() {
+  return window.TarotAppConfig?.hasPersonalFeatures?.() === true;
+}
+
+function isSectionAccessible(section, context = null) {
   const name = String(section || "").trim();
   if (name === "admin") {
     return hasAdminAccess();
+  }
+  if (name === "profile") {
+    return String(context?.originalSection || "") === "settings" || hasPersonalFeatures();
+  }
+  if (PERSONAL_ONLY_SECTIONS.has(name)) {
+    return hasPersonalFeatures();
   }
   if (TAROT_RESTRICTED_SECTIONS.has(name)) {
     return hasTarotFeatureAccess();
@@ -390,13 +403,23 @@ function syncProfileVisibility() {
   // client. A configured key alone is not enough — auth-disabled servers or
   // stale/invalid keys would otherwise show a broken profile page.
   const authenticated = window.TarotAppConfig?.isProfileAuthorized?.() === true;
+  const visible = authenticated && hasPersonalFeatures();
 
   if (openProfileEl) {
     restoreSystemMenuButton(openProfileEl);
-    openProfileEl.hidden = !authenticated;
+    openProfileEl.hidden = !visible;
   }
 
-  if (!authenticated && sectionStateUi.getActiveSection?.() === "profile") {
+  const settingsOpen = document.querySelector('#profile-tabs [data-profile-tab="settings"].is-active') !== null;
+  if (!visible && !settingsOpen && sectionStateUi.getActiveSection?.() === "profile") {
+    sectionStateUi.setActiveSection?.("home");
+  }
+}
+
+function syncPersonalSectionVisibility() {
+  if (hasPersonalFeatures()) return;
+  const active = sectionStateUi.getActiveSection?.();
+  if (PERSONAL_ONLY_SECTIONS.has(active)) {
     sectionStateUi.setActiveSection?.("home");
   }
 }
@@ -838,8 +861,12 @@ function showConnectionGate(message, tone = "default", connectionSettings = null
     connectionGateEl.hidden = false;
   }
   document.body.classList.add("connection-gated");
+  document.body.classList.toggle("connection-gate-closeable", connectionGateCloseable);
+  if (connectionGateCloseEl) {
+    connectionGateCloseEl.hidden = !connectionGateCloseable;
+  }
   const savedKey = Boolean(String((connectionSettings || getConnectionSettings())?.apiKey || "").trim());
-  document.body.classList.toggle("connection-has-session", savedKey && tone !== "error");
+  document.body.classList.toggle("connection-has-session", savedKey && tone !== "error" && !connectionGateCloseable);
   let finalMessage = message;
   const storageHealth = window.TarotAppConfig?.getConnectionStorageHealth?.();
   if (storageHealth === "session") {
@@ -855,7 +882,24 @@ function hideConnectionGate() {
   }
   document.body.classList.remove("connection-gated");
   document.body.classList.remove("connection-has-session");
+  document.body.classList.remove("connection-gate-closeable");
+  if (connectionGateCloseEl) {
+    connectionGateCloseEl.hidden = true;
+  }
+  connectionGateCloseable = false;
 }
+
+function openLoginGate() {
+  if (!window.TarotAppConfig?.getApiBaseUrl?.()) {
+    return;
+  }
+  connectionGateCloseable = true;
+  showConnectionGate("Sign in to use Profile, Forum, and other personal features.");
+  window.TarotAuthSignup?.openLogin?.();
+  window.setTimeout(() => document.getElementById("connection-gate-login-username")?.focus?.(), 0);
+}
+
+window.openKabbakLogin = openLoginGate;
 
 let backgroundReconnectTimer = null;
 let backgroundReconnectAttempts = 0;
@@ -911,6 +955,27 @@ async function probeConnectionWithRetry(configuredConnection) {
   return lastResult;
 }
 
+async function fetchGuestConnection(apiBaseUrl) {
+  const base = String(apiBaseUrl || "").trim().replace(/\/+$/, "");
+  if (!base) return null;
+  try {
+    const response = await fetch(`${base}/api/v1/plugins/demo-users/server/demo-access`, {
+      cache: "no-store"
+    });
+    if (!response.ok) return null;
+    const payload = await response.json().catch(() => null);
+    if (!payload || payload.enabled !== true || !String(payload.apiKey || "").trim()) {
+      return null;
+    }
+    return {
+      apiBaseUrl: base,
+      apiKey: String(payload.apiKey).trim()
+    };
+  } catch (_error) {
+    return null;
+  }
+}
+
 function getConnectionSettingsFromGate() {
   return normalizeConnectionSettingsInput({
     apiBaseUrl: String(connectionGateBaseUrlEl?.value || "").trim(),
@@ -959,7 +1024,7 @@ async function ensureConnectedApp(nextConnectionSettings = null, options = null)
     return false;
   }
 
-  if (nextConnectionSettings) {
+  if (nextConnectionSettings && !options?.silent) {
     showConnectionGate("Connecting to the API...", "pending", configuredConnection);
   }
 
@@ -972,6 +1037,17 @@ async function ensureConnectedApp(nextConnectionSettings = null, options = null)
     const recovered = await window.TarotAuthSignup?.tryRememberedLogin?.();
     if (recovered?.apiKey) {
       return ensureConnectedApp(recovered, { ...(options || {}), skipRememberedLogin: true });
+    }
+  }
+
+  if (!probeResult?.ok && probeResult?.reason === "auth-required" && !nextConnectionSettings && !options?.skipGuestLogin) {
+    const guestConnection = await fetchGuestConnection(configuredConnection.apiBaseUrl);
+    if (guestConnection) {
+      return ensureConnectedApp(guestConnection, {
+        ...(options || {}),
+        skipGuestLogin: true,
+        silent: true
+      });
     }
   }
 
@@ -1031,6 +1107,17 @@ async function ensureConnectedApp(nextConnectionSettings = null, options = null)
 function bindConnectionGate() {
   syncConnectionGateInputs();
 
+  connectionGateCloseEl?.addEventListener("click", () => {
+    if (connectionGateCloseable) hideConnectionGate();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !connectionGateCloseable || !connectionGateEl || connectionGateEl.hidden) {
+      return;
+    }
+    event.preventDefault();
+    hideConnectionGate();
+  });
+
   if (connectionGateConnectEl) {
     connectionGateConnectEl.addEventListener("click", () => {
       void ensureConnectedApp(getConnectionSettingsFromGate());
@@ -1071,14 +1158,20 @@ function bindConnectionGate() {
   });
 }
 
-function logOutOfApi() {
+async function logOutOfApi() {
   stopBackgroundReconnect();
   window.TarotAppConfig?.clearConnectionKey?.();
   window.TarotAppConfig?.updateConnectionAccess?.(null);
   authLostHandled = false;
-  showConnectionGate("Signed out. Sign in again or create an account.", "pending");
-  hideLoadingScreen();
-  document.getElementById("connection-gate-login-username")?.focus?.();
+  const connected = await ensureConnectedApp(null, {
+    skipRememberedLogin: true,
+    reveal: false
+  });
+  if (!connected) {
+    showConnectionGate("Signed out. Sign in again or create an account.", "pending");
+    hideLoadingScreen();
+    document.getElementById("connection-gate-login-username")?.focus?.();
+  }
 }
 
 window.logOutOfApi = logOutOfApi;
@@ -1334,8 +1427,16 @@ document.addEventListener("connection:auth-lost", () => {
   authLostHandled = true;
   stopBackgroundReconnect();
   window.TarotAppConfig?.updateConnectionAccess?.(null);
-  showConnectionGate("Your session ended. Sign in again to continue.", "error");
-  hideLoadingScreen();
+  void (async () => {
+    const connected = await ensureConnectedApp(null, {
+      skipRememberedLogin: true,
+      reveal: false
+    });
+    if (!connected) {
+      showConnectionGate("Your session ended. Sign in again or continue as a guest.", "error");
+      hideLoadingScreen();
+    }
+  })();
 });
 
 document.addEventListener("connection:network-lost", () => {
@@ -1356,12 +1457,14 @@ document.addEventListener("connection:access-updated", () => {
   syncTarotFeatureVisibility();
   syncProfileVisibility();
   syncAdminVisibility();
+  syncPersonalSectionVisibility();
   applyAdminDeepLink();
 });
 
 document.addEventListener("connection:updated", () => {
   syncProfileVisibility();
   syncAdminVisibility();
+  syncPersonalSectionVisibility();
   applyAdminDeepLink();
   void refreshServerBranding();
 });

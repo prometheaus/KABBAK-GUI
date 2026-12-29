@@ -296,9 +296,13 @@
   }
 
   async function fetchPluginAssetObjectUrl(pluginName, fileName) {
-    // Public (pre-auth) load: fetch the asset directly, no API key needed.
     if (publicAssetBaseUrl) {
-      return `${publicAssetBaseUrl}/plugins/${encodeURIComponent(pluginName)}/${encodeURIComponent(fileName)}`;
+      const response = await fetch(
+        `${publicAssetBaseUrl}/plugins/${encodeURIComponent(pluginName)}/${encodeURIComponent(fileName)}`,
+        { cache: "no-store" }
+      );
+      if (!response.ok) throw new Error(`failed to load ${pluginName}/${fileName}`);
+      return URL.createObjectURL(await response.blob());
     }
     const service = window.TarotDataService;
     if (!service?.requestBlob || !service?.buildApiUrl) {
