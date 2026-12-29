@@ -2814,17 +2814,32 @@
     actions.appendChild(saveBtn);
     settingsBody.appendChild(actions);
 
-    const assetUrl = window.TaroTimePluginHost?.assetUrl
-      ? window.TaroTimePluginHost.assetUrl(plugin.name, "index.html")
-      : service.buildApiUrl(`/api/v1/plugins/${encodeURIComponent(plugin.name)}/index.html`);
+    // Load through the authenticated request helper. A bare fetch of the asset
+    // URL fails when media auth uses cookies (cross-origin cookies are not sent
+    // by default), which left the editor looking empty even though the
+    // homepage file exists.
+    let loaded = null;
     try {
-      const response = await fetch(assetUrl, { cache: "no-store" });
-      if (response.ok) {
-        textarea.value = await response.text();
+      if (typeof service?.requestBlob === "function" && typeof service?.buildApiUrl === "function") {
+        const blob = await service.requestBlob(
+          "GET",
+          service.buildApiUrl(`/api/v1/plugins/${encodeURIComponent(plugin.name)}/index.html`)
+        );
+        loaded = await blob.text();
       }
-    } catch (_error) {
-      textarea.value = "<h1>Welcome</h1>";
+    } catch (_error) {}
+    if (loaded === null) {
+      try {
+        const assetUrl = window.TaroTimePluginHost?.assetUrl
+          ? window.TaroTimePluginHost.assetUrl(plugin.name, "index.html")
+          : service.buildApiUrl(`/api/v1/plugins/${encodeURIComponent(plugin.name)}/index.html`);
+        const response = await fetch(assetUrl, { cache: "no-store" });
+        if (response.ok) {
+          loaded = await response.text();
+        }
+      } catch (_error) {}
     }
+    textarea.value = loaded === null ? "<h1>Welcome</h1>" : loaded;
 
     saveBtn.addEventListener("click", async () => {
       saveBtn.disabled = true;
